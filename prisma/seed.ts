@@ -2,6 +2,9 @@
  * Idempotent seed: creates the first administrator (if no admin exists) and
  * the Edstellar website with the default four-hour configuration.
  * Run with: npm run db:seed
+ *
+ * With --optional (used by the Vercel build) a missing SEED_ADMIN_EMAIL /
+ * SEED_ADMIN_PASSWORD is not an error: the admin is simply not created.
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -9,6 +12,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { createPrismaAdapter } from "../src/lib/prisma-adapter";
 import { DEFAULT_USER_AGENT, EDSTELLAR_WEBSITE } from "../src/server/websites/defaults";
 
+const optional = process.argv.includes("--optional");
 const db = new PrismaClient({ adapter: createPrismaAdapter() });
 
 async function main() {
@@ -21,6 +25,8 @@ async function main() {
   if (existingAdmin) {
     adminId = existingAdmin.id;
     console.log(`Admin already exists (${existingAdmin.email}); skipping admin creation.`);
+  } else if (optional && (!email || !password)) {
+    console.log("No admin yet and SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD are not set; skipping admin creation.");
   } else {
     if (!email || !password) throw new Error("Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to create the first admin.");
     if (password.length < 12 || !/[a-z]/i.test(password) || !/\d/.test(password)) {

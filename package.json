@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "prisma migrate deploy && next build",
+    "vercel-build": "prisma migrate deploy && tsx prisma/seed.ts --optional && next build",
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "vitest run",
