@@ -100,6 +100,14 @@ export async function processFindings(ctx: FindingsContext): Promise<FindingsOut
         twitterCard: a.twitterCard,
         schemaTypes: [...new Set(a.jsonLd.flatMap((b) => b.types))],
         jsonLdValid: a.jsonLd.every((b) => b.valid),
+        imageCount: a.markup.images,
+        imagesMissingAlt: a.markup.imagesMissingAlt,
+        internalLinks: a.markup.internalLinks,
+        externalLinks: a.markup.externalLinks,
+        internalNofollow: a.markup.internalNofollow,
+        externalNofollow: a.markup.externalNofollow,
+        externalDofollow: a.markup.externalDofollow,
+        badHrefs: a.markup.badHrefs,
       });
     }
     for (const batch of chunk(rows, 500)) await db.seoAuditResult.createMany({ data: batch });

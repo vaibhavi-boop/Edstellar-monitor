@@ -238,6 +238,28 @@ function seoPageIssues(page: PageRecord, input: DetectionInput, out: DetectedIss
     push("seo.x_robots_tag", `The response header X-Robots-Tag is "${page.xRobotsTag}".`, { xRobotsTag: page.xRobotsTag });
   }
 
+  const m = a.markup;
+  if (m.imagesMissingAlt > 0) {
+    push("seo.image_missing_alt", `${m.imagesMissingAlt} of ${m.images} image${m.images === 1 ? " has" : "s have"} no alt attribute.`, {
+      images: m.missingAltExamples,
+      count: m.imagesMissingAlt,
+    });
+  }
+  if (m.badHrefs > 0) {
+    out.push(
+      pageIssue(page, "links.malformed_href", `${m.badHrefs} link${m.badHrefs === 1 ? " has" : "s have"} an href that cannot work.`, {
+        details: { badLinks: m.badHrefExamples, count: m.badHrefs },
+      }),
+    );
+  }
+  if (m.internalNofollow > 0) {
+    out.push(
+      pageIssue(page, "links.internal_nofollow", `${m.internalNofollow} link${m.internalNofollow === 1 ? "" : "s"} to this site ${m.internalNofollow === 1 ? "is" : "are"} marked nofollow.`, {
+        details: { nofollowLinks: m.internalNofollowExamples, count: m.internalNofollow },
+      }),
+    );
+  }
+
   if (a.jsonLd.length === 0) push("seo.missing_schema", "The page has no JSON-LD structured data.");
   const invalid = a.jsonLd.filter((b) => !b.valid);
   if (invalid.length) push("seo.invalid_json_ld", `${invalid.length} JSON-LD block${invalid.length === 1 ? " is" : "s are"} not valid JSON: ${invalid[0]!.error}.`, { errors: invalid.map((b) => b.error) });

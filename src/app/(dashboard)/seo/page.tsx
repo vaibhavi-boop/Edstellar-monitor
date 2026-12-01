@@ -149,6 +149,10 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
                 <TableHead>Canonical</TableHead>
                 <TableHead>Indexable</TableHead>
                 <TableHead>Structured data</TableHead>
+                <TableHead className="text-right" title="Images without alt text / all images">No alt</TableHead>
+                <TableHead className="text-right" title="Links with an href that cannot work">Bad href</TableHead>
+                <TableHead className="whitespace-nowrap text-right" title="Links to this site / to other sites">Links int / ext</TableHead>
+                <TableHead className="whitespace-nowrap text-right" title="External links: dofollow / nofollow (nofollow, ugc or sponsored)">Ext dofollow / nofollow</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -175,6 +179,18 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
                     <TableCell className="max-w-[24ch] truncate text-xs text-muted-foreground" title={r.schemaTypes.join(", ")}>
                       {!r.jsonLdValid && <Badge tone="danger" className="mr-1">Invalid</Badge>}
                       {r.schemaTypes.length ? r.schemaTypes.join(", ") : "None"}
+                    </TableCell>
+                    <TableCell className={cn("whitespace-nowrap text-right tabular-nums", r.imagesMissingAlt > 0 && "font-medium text-warning")}>
+                      {r.imagesMissingAlt} <span className="text-muted-foreground">/ {r.imageCount}</span>
+                    </TableCell>
+                    <TableCell className={cn("text-right tabular-nums", r.badHrefs > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>{r.badHrefs}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      {r.internalLinks}
+                      {r.internalNofollow > 0 && <span className="text-warning" title="Internal links marked nofollow"> ({r.internalNofollow} nf)</span>}
+                      <span className="text-muted-foreground"> / {r.externalLinks}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      {r.externalDofollow} <span className="text-muted-foreground">/ {r.externalNofollow}</span>
                     </TableCell>
                   </TableRow>
                 );

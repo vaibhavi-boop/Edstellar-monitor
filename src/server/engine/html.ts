@@ -20,8 +20,30 @@ export interface JsonLdBlock {
   missing: Record<string, string[]>;
 }
 
+/** Images and anchors on the page, for the alt-text, href and nofollow checks. */
+export interface PageMarkup {
+  images: number;
+  /** <img> without an alt attribute (alt="" is a valid choice for decorative images). */
+  imagesMissingAlt: number;
+  /** First few image URLs without alt. */
+  missingAltExamples: string[];
+  internalLinks: number;
+  externalLinks: number;
+  /** <a rel="nofollow|ugc|sponsored"> to the same site: wastes link equity. */
+  internalNofollow: number;
+  internalNofollowExamples: string[];
+  externalNofollow: number;
+  /** External links without nofollow/ugc/sponsored. */
+  externalDofollow: number;
+  /** hrefs that cannot work: empty, javascript:, typos in the scheme, spaces, localhost. */
+  badHrefs: number;
+  /** "reason: href" for the first few. */
+  badHrefExamples: string[];
+}
+
 export interface PageAnalysis {
   links: string[];
+  markup: PageMarkup;
   canonical: string | null;
   canonicalCount: number;
   /** null = no <title> element; "" = present but empty. */
@@ -121,11 +143,54 @@ export function analyzeJsonLd(source: string): JsonLdBlock {
   return { valid: true, types: [...new Set(types)], missing };
 }
 
+const MAX_EXAMPLES = 20;
+const NOFOLLOW_RELS = ["nofollow", "ugc", "sponsored"];
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|[^.]+\.local)$/i;
+
+/** Why an <a href> value cannot work, or null when it is fine. "#" and "#section" are fine. */
+export function badHrefReason(raw: string): string | null {
+  const href = raw.trim();
+  if (href === "") return "Empty href";
+  if (/^javascript:/i.test(href)) return "javascript: link, not a real URL";
+  if (/^(htp|htps|htt|htts|httpp|httpss|ttp|ttps|hhttps?|htttps?)s?:/i.test(href)) return "Misspelt http/https";
+  if (/^https?\/\//i.test(href)) return "Missing ':' after http";
+  if (/^https?:\/?[^/]/i.test(href) || /^https?:\/{3,}/i.test(href)) return "Wrong number of slashes after http:";
+  if (/^https?:\/\/(www\.)?https?[:/]/i.test(href)) return "URL written twice (http://http://…)";
+  if (/^mailto:/i.test(href)) return /^mailto:[^@\s]+@[^@\s]+\.[^@\s]+/i.test(href) ? null : "Invalid email address in mailto:";
+  if (/^tel:/i.test(href)) return /\d{3,}/.test(href) ? null : "No phone number in tel:";
+  if (/\s/.test(href) && !/^(data|sms):/i.test(href)) return "Contains spaces";
+  if (/^www\.[a-z0-9-]+\./i.test(href)) return "Missing https:// (treated as a relative path)";
+  try {
+    const u = new URL(href, "https://example.invalid/");
+    if ((u.protocol === "http:" || u.protocol === "https:") && LOCAL_HOST.test(u.hostname)) return "Points to a local or test address";
+  } catch {
+    return "Not a valid URL";
+  }
+  return null;
+}
+
+const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
+
 export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
   let base = new URL(pageUrl);
   let baseSet = false;
   const links = new Set<string>();
+  const pageHost = bareHost(base.hostname);
+  const markup: PageMarkup = {
+    images: 0,
+    imagesMissingAlt: 0,
+    missingAltExamples: [],
+    internalLinks: 0,
+    externalLinks: 0,
+    internalNofollow: 0,
+    internalNofollowExamples: [],
+    externalNofollow: 0,
+    externalDofollow: 0,
+    badHrefs: 0,
+    badHrefExamples: [],
+  };
   const result: Omit<PageAnalysis, "links"> = {
+    markup,
     canonical: null,
     canonicalCount: 0,
     title: null,
@@ -163,8 +228,42 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
             break;
           case "a":
           case "area": {
+            if (attrs.href === undefined) break; // <a> without href is a placeholder, not a link
+            const bad = badHrefReason(attrs.href);
+            if (bad) {
+              markup.badHrefs++;
+              if (markup.badHrefExamples.length < MAX_EXAMPLES) markup.badHrefExamples.push(`${bad}: ${attrs.href.trim() || '""'}`);
+              break;
+            }
             const href = resolve(attrs.href, base);
-            if (href) links.add(href);
+            if (!href) break;
+            links.add(href);
+            const u = new URL(href);
+            if (u.protocol !== "http:" && u.protocol !== "https:") break;
+            const nofollow = (attrs.rel ?? "").toLowerCase().split(/\s+/).some((r) => NOFOLLOW_RELS.includes(r));
+            if (bareHost(u.hostname) === pageHost) {
+              markup.internalLinks++;
+              if (nofollow) {
+                markup.internalNofollow++;
+                if (markup.internalNofollowExamples.length < MAX_EXAMPLES) markup.internalNofollowExamples.push(href);
+              }
+            } else {
+              markup.externalLinks++;
+              if (nofollow) markup.externalNofollow++;
+              else markup.externalDofollow++;
+            }
+            break;
+          }
+          case "img": {
+            // Decorative or hidden images and 1×1 tracking pixels need no alt text.
+            if (attrs.role === "presentation" || attrs.role === "none" || attrs["aria-hidden"] === "true") break;
+            if (attrs.width === "1" && attrs.height === "1") break;
+            markup.images++;
+            if (attrs.alt === undefined) {
+              markup.imagesMissingAlt++;
+              const src = resolve(attrs.src ?? attrs["data-src"], base) ?? (attrs.src ?? "(no src)");
+              if (markup.missingAltExamples.length < MAX_EXAMPLES && !markup.missingAltExamples.includes(src)) markup.missingAltExamples.push(src);
+            }
             break;
           }
           case "link":
@@ -237,5 +336,14 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     twitterCard: detachOrNull(result.twitterCard),
     headings: result.headings.map((h) => ({ level: h.level, text: detach(h.text) })),
     jsonLd: result.jsonLd.map((b) => ({ ...b, error: b.error === undefined ? undefined : detach(b.error) })),
+    markup: {
+      ...markup,
+      missingAltExamples: markup.missingAltExamples.map(clip),
+      internalNofollowExamples: markup.internalNofollowExamples.map(clip),
+      badHrefExamples: markup.badHrefExamples.map(clip),
+    },
   };
 }
+
+/** Detached copy, at most 300 characters (a data: URI image can be huge). */
+const clip = (s: string) => detach(s.length > 300 ? `${s.slice(0, 297)}…` : s);

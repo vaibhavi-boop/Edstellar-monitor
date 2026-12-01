@@ -16,6 +16,11 @@ export const SEO_PROBLEMS = {
   no_schema: "No structured data",
   bad_json_ld: "Invalid JSON-LD",
   no_og_image: "No Open Graph image",
+  missing_alt: "Images without alt text",
+  bad_href: "Links with a wrong href",
+  internal_nofollow: "Internal links marked nofollow",
+  external_nofollow: "Has nofollow external links",
+  external_dofollow: "Has dofollow external links",
 } as const;
 export type SeoProblem = keyof typeof SEO_PROBLEMS;
 
@@ -41,6 +46,16 @@ export function problemWhere(problem: SeoProblem): Prisma.SeoAuditResultWhereInp
       return { jsonLdValid: false };
     case "no_og_image":
       return { OR: [{ ogImage: null }, { ogImage: "" }] };
+    case "missing_alt":
+      return { imagesMissingAlt: { gt: 0 } };
+    case "bad_href":
+      return { badHrefs: { gt: 0 } };
+    case "internal_nofollow":
+      return { internalNofollow: { gt: 0 } };
+    case "external_nofollow":
+      return { externalNofollow: { gt: 0 } };
+    case "external_dofollow":
+      return { externalDofollow: { gt: 0 } };
     default:
       return {};
   }

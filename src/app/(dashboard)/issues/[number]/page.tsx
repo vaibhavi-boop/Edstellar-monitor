@@ -35,6 +35,9 @@ const LIST_LABELS: Record<string, string> = {
   h1: "H1 headings",
   levels: "Empty headings",
   errors: "Errors",
+  images: "Images without alt text",
+  badLinks: "Links with a wrong href",
+  nofollowLinks: "Internal links marked nofollow",
 };
 const HIDDEN = new Set(["scope", "page", "sourceCount", "count", "chain", "missing"]);
 
@@ -94,7 +97,7 @@ function Details({ details }: { details: Record<string, unknown> }) {
             <div key={key}>
               <h3 className="mb-2 text-[13px] font-medium">
                 {LIST_LABELS[key] ?? key}
-                {total != null && total > value.length && (key === "sources" || key === "urls" || key === "examples") && (
+                {total != null && total > value.length && ["sources", "urls", "examples", "images", "badLinks", "nofollowLinks"].includes(key) && (
                   <span className="font-normal text-muted-foreground"> (first {value.length} of {formatNumber(total)})</span>
                 )}
               </h3>

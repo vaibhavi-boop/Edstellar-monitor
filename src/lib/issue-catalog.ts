@@ -31,6 +31,8 @@ export const ISSUE_TYPES: IssueTypeDefinition[] = [
   // Broken links
   t("links.broken_internal", "BROKEN_LINK", "HIGH", "Broken internal link"),
   t("links.redirected_internal", "BROKEN_LINK", "LOW", "Internal link points to a redirect"),
+  t("links.malformed_href", "BROKEN_LINK", "MEDIUM", "Link with a wrong href"),
+  t("links.internal_nofollow", "SEO", "LOW", "Internal links marked nofollow"),
   // Redirects
   t("redirect.chain", "REDIRECT", "MEDIUM", "Redirect chain"),
   t("redirect.loop", "REDIRECT", "CRITICAL", "Redirect loop"),
@@ -72,6 +74,7 @@ export const ISSUE_TYPES: IssueTypeDefinition[] = [
   t("seo.missing_og_title", "SEO", "LOW", "Missing Open Graph title"),
   t("seo.missing_og_description", "SEO", "LOW", "Missing Open Graph description"),
   t("seo.missing_og_image", "SEO", "LOW", "Missing Open Graph image"),
+  t("seo.image_missing_alt", "SEO", "MEDIUM", "Images without alt text"),
   t("seo.missing_twitter_card", "SEO", "INFO", "Missing Twitter card"),
   // API
   t("api.unavailable", "API", "CRITICAL", "API is unavailable"),

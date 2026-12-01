@@ -10,6 +10,8 @@ import { LocalTime } from "@/components/layout/local-time";
 import { PageHeader } from "@/components/layout/page-header";
 import { Pager } from "@/components/layout/pager";
 import { IssueStatusBadge, SeverityBadge } from "@/components/issues/badges";
+import { BulkIssueBar, BulkSelectAll } from "@/components/issues/bulk-actions";
+import { hasRole } from "@/server/auth/roles";
 import { CATEGORY_LABELS, ISSUE_TYPES, SEVERITY_LABELS } from "@/lib/issue-catalog";
 import { navItem } from "@/lib/navigation";
 import { formatNumber, issueRef } from "@/lib/utils";
@@ -51,7 +53,8 @@ function SortHeader({ f, sort, className, children }: { f: IssueFilters; sort: I
 }
 
 export default async function IssuesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireUser();
+  const user = await requireUser();
+  const canEdit = hasRole(user.role, "EDITOR");
   const website = await getActiveWebsite();
   if (!website) {
     return (
@@ -133,6 +136,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
             <caption className="sr-only">Issues sorted by {ISSUE_SORTS[f.sort].toLowerCase()}</caption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
+                {canEdit && <TableHead className="w-10"><BulkSelectAll /></TableHead>}
                 <TableHead className="w-20">ID</TableHead>
                 <TableHead>Issue</TableHead>
                 <SortHeader f={f} sort="severity">Severity</SortHeader>
@@ -145,6 +149,19 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id}>
+                  {canEdit && (
+                    <TableCell className="w-10">
+                      <input
+                        type="checkbox"
+                        name="ids"
+                        value={r.id}
+                        form="bulk-issues"
+                        data-bulk-row
+                        aria-label={`Select ${issueRef(r.number)}`}
+                        className="size-4 cursor-pointer accent-[var(--primary)]"
+                      />
+                    </TableCell>
+                  )}
                   <TableCell className="whitespace-nowrap font-mono text-[13px] text-muted-foreground">
                     <Link href={`/issues/${r.number}`} className="hover:text-primary hover:underline">{issueRef(r.number)}</Link>
                   </TableCell>
@@ -167,6 +184,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
           </Table>
         )}
         <Pager page={f.page} pageSize={ISSUE_PAGE_SIZE} total={total} href={(page) => href(f, { page })} />
+        {canEdit && <BulkIssueBar key={href(f, {})} total={total} pageCount={rows.length} filters={href(f, { page: 1 }).replace(/^\/issues\??/, "")} />}
       </Card>
     </>
   );

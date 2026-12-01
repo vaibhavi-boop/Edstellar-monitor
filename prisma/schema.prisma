@@ -552,6 +552,14 @@ model SeoAuditResult {
   twitterCard           String?
   schemaTypes           String[] @default([])
   jsonLdValid           Boolean  @default(true)
+  imageCount            Int      @default(0)
+  imagesMissingAlt      Int      @default(0)
+  internalLinks         Int      @default(0)
+  externalLinks         Int      @default(0)
+  internalNofollow      Int      @default(0)
+  externalNofollow      Int      @default(0)
+  externalDofollow      Int      @default(0)
+  badHrefs              Int      @default(0)
   checkedAt             DateTime @default(now()) @db.Timestamptz(3)
 
   discoveredUrl DiscoveredUrl  @relation(fields: [discoveredUrlId], references: [id], onDelete: Cascade)
