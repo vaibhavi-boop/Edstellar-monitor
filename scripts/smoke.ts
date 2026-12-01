@@ -43,9 +43,10 @@ async function main() {
   check("GET /api/health", health.status === 200 && (await health.json()).database === "ok");
   const login = await get("/login", false);
   check("GET /login", login.status === 200);
-  for (const header of ["content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]) {
+  for (const header of ["content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy", "x-robots-tag"]) {
     check(`security header ${header}`, login.headers.has(header));
   }
+  check("X-Robots-Tag is noindex, nofollow", /noindex/.test(login.headers.get("x-robots-tag") ?? "") && /nofollow/.test(login.headers.get("x-robots-tag") ?? ""));
   const anon = await get("/issues", false);
   check("anonymous page redirects to /login", anon.status === 307 && (anon.headers.get("location") ?? "").includes("/login"));
   const anonApi = await get("/reports/export/issues", false);

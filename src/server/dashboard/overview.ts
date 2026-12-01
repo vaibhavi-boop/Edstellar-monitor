@@ -67,9 +67,10 @@ export async function getOverview(websiteId: string): Promise<OverviewData> {
     db.apiCheckResult.count({ where: { ok: false, checkedAt: { gte: dayAgo }, apiEndpoint: { websiteId } } }),
     db.discoveredUrl.aggregate({ where: { websiteId, isActive: true, lastResponseTimeMs: { not: null } }, _avg: { lastResponseTimeMs: true } }),
     db.sslCheck.findFirst({ where: { websiteId }, orderBy: { checkedAt: "desc" }, select: { valid: true, daysRemaining: true } }),
+    // The last run that finished. A queued or running run has no time yet; the top bar shows that state.
     db.monitoringRun.findFirst({
-      where: { websiteId },
-      orderBy: { createdAt: "desc" },
+      where: { websiteId, finishedAt: { not: null } },
+      orderBy: { finishedAt: "desc" },
       select: { number: true, status: true, finishedAt: true, startedAt: true },
     }),
   ]);

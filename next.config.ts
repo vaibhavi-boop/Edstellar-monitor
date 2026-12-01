@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const securityHeaders = [
+  // Private tool: keep every response (pages, CSV exports, API, assets) out of search engines.
+  // HTML pages also carry <meta name="robots"> from the root layout.
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

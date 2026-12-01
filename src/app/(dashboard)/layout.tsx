@@ -1,4 +1,5 @@
 import { Brand } from "@/components/layout/brand";
+import { CheckStatus } from "@/components/layout/check-status";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -27,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           websites={websites.map((w) => ({ id: w.id, name: w.name, domain: w.domain, status: w.status }))}
           activeId={active?.id ?? null}
         />
+        {active && <CheckStatus websiteId={active.id} paused={active.status !== "ACTIVE"} />}
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           <UserMenu name={user.name} email={user.email} roleLabel={ROLE_LABELS[user.role]} isAdmin={user.role === "ADMIN"} />
