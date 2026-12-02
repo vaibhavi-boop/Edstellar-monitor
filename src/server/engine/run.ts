@@ -390,11 +390,14 @@ export async function runMonitoring(db: PrismaClient, websiteId: string, options
       if (BROKEN.includes(r.availability)) failed++;
       if (r.normalizedUrl === homeNormalized) homeOk = r.availability === "UP" || r.availability === "REDIRECT";
 
-      if (processed % 25 === 0) {
-        await db.monitoringJob.update({ where: { id: jobs.check.id }, data: { processed } });
-        await db.crawlRun.update({ where: { id: crawlRun.id }, data: { urlsCrawled: processed, urlsFailed: failed } });
+      // Snapshot before awaiting: other results arrive (and bump the counters) during the updates.
+      const done = processed;
+      const failing = failed;
+      if (done % 50 === 0) log(`  ${done} URLs checked, ${failing} failing`);
+      if (done % 25 === 0) {
+        await db.monitoringJob.update({ where: { id: jobs.check.id }, data: { processed: done } });
+        await db.crawlRun.update({ where: { id: crawlRun.id }, data: { urlsCrawled: done, urlsFailed: failing } });
       }
-      if (processed % 50 === 0) log(`  ${processed} URLs checked, ${failed} failing`);
     };
 
     const minIntervalMs =
