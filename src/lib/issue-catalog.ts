@@ -97,6 +97,8 @@ export const ISSUE_TYPES: IssueTypeDefinition[] = [
   t("ssl.https_unavailable", "SSL", "CRITICAL", "HTTPS is unavailable"),
   t("dns.resolution_failed", "DNS", "CRITICAL", "Domain does not resolve"),
   t("dns.records_changed", "DNS", "INFO", "DNS records changed"),
+  // Forms
+  t("form.thank_you_broken", "FORM", "HIGH", "Form thank-you page does not load"),
   // Sitemap & robots
   t("sitemap.unavailable", "SITEMAP", "HIGH", "Sitemap is unavailable"),
   t("sitemap.invalid_xml", "SITEMAP", "HIGH", "Sitemap XML is invalid"),
@@ -120,6 +122,7 @@ export const CATEGORY_LABELS: Record<IssueCategory, string> = {
   DNS: "DNS",
   SITEMAP: "Sitemap",
   ROBOTS: "robots.txt",
+  FORM: "Forms",
 };
 
 export const SEVERITY_LABELS: Record<Severity, string> = {

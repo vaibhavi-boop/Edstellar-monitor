@@ -35,6 +35,6 @@ describe("issue catalogue", () => {
   it("has unique keys covering every category", () => {
     expect(ISSUE_TYPE_KEYS.size).toBe(ISSUE_TYPES.length);
     const categories = new Set(ISSUE_TYPES.map((t) => t.category));
-    expect([...categories].sort()).toEqual(["API", "AVAILABILITY", "BROKEN_LINK", "DNS", "PERFORMANCE", "REDIRECT", "ROBOTS", "SEO", "SITEMAP", "SSL"]);
+    expect([...categories].sort()).toEqual(["API", "AVAILABILITY", "BROKEN_LINK", "DNS", "FORM", "PERFORMANCE", "REDIRECT", "ROBOTS", "SEO", "SITEMAP", "SSL"]);
   });
 });

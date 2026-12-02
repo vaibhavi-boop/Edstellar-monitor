@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowRightLeft,
+  ClipboardList,
   FileBarChart,
   FileSearch,
   Gauge,
@@ -45,6 +46,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: "/seo", label: "SEO audit", icon: FileSearch, phase: 3, description: "Titles, descriptions, headings, canonicals, indexability, structured data and social tags for every page" },
       { href: "/broken-links", label: "Broken links", icon: Link2Off, phase: 3, description: "Internal links that fail, grouped by the pages that contain them" },
       { href: "/redirects", label: "Redirect audit", icon: ArrowRightLeft, phase: 3, description: "301 and 302 redirects, chains, loops and broken destinations, with CSV export" },
+      { href: "/forms", label: "Forms", icon: ClipboardList, phase: 6, description: "Every form on the website, the pages it appears on, and whether its thank-you page loads" },
       { href: "/api-monitoring", label: "API monitoring", icon: PlugZap, phase: 4, description: "Configured API endpoints with status, response time and response-shape checks" },
       { href: "/performance", label: "Performance", icon: Gauge, phase: 4, description: "DNS, connect, TLS and time-to-first-byte timings, plus optional PageSpeed scores" },
       { href: "/ssl", label: "SSL monitoring", icon: ShieldCheck, phase: 4, description: "Certificate validity, expiry countdown and DNS resolution" },

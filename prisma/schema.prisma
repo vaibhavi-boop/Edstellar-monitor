@@ -52,6 +52,7 @@ enum IssueCategory {
   DNS
   SITEMAP
   ROBOTS
+  FORM
 }
 
 enum OccurrenceKind {
@@ -92,6 +93,7 @@ enum JobStage {
   REDIRECTS
   SSL_DNS
   PERFORMANCE
+  FORMS
   ISSUES
   REPORT
   NOTIFY
@@ -122,6 +124,11 @@ enum Availability {
   SSL_ERROR
   CONNECTION_ERROR
   BLOCKED
+}
+
+enum FormKind {
+  LEAD
+  SEARCH
 }
 
 enum HttpMethod {
@@ -224,6 +231,8 @@ model Website {
   performanceResults PerformanceResult[]
   sslChecks          SslCheck[]
   sitemaps           Sitemap[]
+  forms              Form[]
+  thankYouPages      ThankYouPage[]
   notifications      Notification[]
   notificationPrefs  NotificationPreference[]
 }
@@ -281,6 +290,7 @@ model DiscoveredUrl {
   crawlResults       CrawlResult[]
   seoAuditResults    SeoAuditResult[]
   performanceResults PerformanceResult[]
+  formPlacements     FormPlacement[]
 
   @@unique([websiteId, normalizedUrl])
   @@index([websiteId, isActive])
@@ -459,6 +469,67 @@ model IssueOccurrence {
   actor         User?          @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([issueId, createdAt])
+}
+
+// ───────────────────────────── Forms ─────────────────────────────
+
+/// A form found on the website, identified by its name (aria-label, name or id).
+model Form {
+  id                  String   @id @default(cuid())
+  websiteId           String
+  /// kind + lower-case name, or action and fields for unnamed forms.
+  key                 String
+  name                String
+  kind                FormKind @default(LEAD)
+  method              String   @default("GET")
+  /// null: submitted by JavaScript (no action attribute).
+  actionUrl           String?
+  fields              String[] @default([])
+  /// Thank-you page for pages that do not reveal one, set by an editor.
+  fallbackThankYouUrl String?
+  firstSeenAt         DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  website    Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  placements FormPlacement[]
+
+  @@unique([websiteId, key])
+}
+
+/// A page that contains a form, with the thank-you page that page sends visitors to.
+model FormPlacement {
+  id              String   @id @default(cuid())
+  formId          String
+  discoveredUrlId String
+  /// Detected on the page; null when the page does not reveal it.
+  thankYouUrl     String?
+  /// "hidden-field" or "page-data".
+  thankYouSource  String?
+  firstSeenAt     DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  form          Form          @relation(fields: [formId], references: [id], onDelete: Cascade)
+  discoveredUrl DiscoveredUrl @relation(fields: [discoveredUrlId], references: [id], onDelete: Cascade)
+
+  @@unique([formId, discoveredUrlId])
+  @@index([discoveredUrlId])
+  @@index([formId, thankYouUrl])
+}
+
+/// Latest check of a thank-you page (fetched with GET; forms are never submitted).
+model ThankYouPage {
+  id           String        @id @default(cuid())
+  websiteId    String
+  url          String
+  statusCode   Int?
+  availability Availability?
+  finalUrl     String?
+  errorMessage String?
+  checkedAt    DateTime      @default(now()) @db.Timestamptz(3)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, url])
 }
 
 // ───────────────────────── API monitoring ─────────────────────────

@@ -4,6 +4,7 @@ import type { Availability, JobStage, ScanType, RunTrigger } from "@/generated/p
 import { crawl, type CrawlSeed, type PageResult } from "./crawler";
 import type { LinkSources, PageRecord } from "./detect";
 import { processFindings, type FindingsSummary } from "./findings";
+import { processForms, type FormsResult } from "./forms";
 import { runChecks, type ChecksResult } from "./checks/run-checks";
 import { dispatchNotifications } from "@/server/notify/dispatch";
 import { classifyError, defaultFetchPolicy, fetchWithRetry, type ExpectedResponse, type FetchPolicy, type WantBody } from "./http";
@@ -86,6 +87,7 @@ export interface RunSummary {
   hostAliases: string[];
   findings?: FindingsSummary;
   checks?: ChecksResult["summary"];
+  forms?: FormsResult["summary"];
   notifications?: { sent: number; failed: number; skipped: number };
   /** The run's log, as printed by the worker (first and last lines if it was long). */
   log?: string[];
@@ -448,6 +450,24 @@ export async function runMonitoring(db: PrismaClient, websiteId: string, options
           log,
         });
 
+    const forms = result.cancelled
+      ? null
+      : await processForms({
+          db,
+          websiteId: website.id,
+          runId: run.id,
+          scanType: options.scanType,
+          complete: !result.truncated,
+          startedAt: new Date(started),
+          pages,
+          discoveredIds,
+          policy,
+          retries: cfg.retryAttempts,
+          signal,
+          log,
+        });
+    const extra = [checks, forms].filter((x) => x != null);
+
     const { summary: findings, transitions } = await processFindings({
       db,
       websiteId: website.id,
@@ -464,7 +484,9 @@ export async function runMonitoring(db: PrismaClient, websiteId: string, options
       normalize: (url) => prepare(url)?.normalized ?? null,
       ignoredTypes: cfg.ignoredIssueTypes,
       log,
-      extra: checks ? { detected: checks.detected, checkedKeys: checks.checkedKeys, evaluated: checks.evaluated } : undefined,
+      extra: extra.length
+        ? { detected: extra.flatMap((x) => x.detected), checkedKeys: extra.flatMap((x) => x.checkedKeys), evaluated: extra.flatMap((x) => x.evaluated) }
+        : undefined,
     });
 
     let notifications: RunSummary["notifications"];
@@ -512,6 +534,7 @@ export async function runMonitoring(db: PrismaClient, websiteId: string, options
       hostAliases: cfg.hostAliases,
       findings,
       checks: checks?.summary,
+      forms: forms?.summary,
       notifications,
     };
 

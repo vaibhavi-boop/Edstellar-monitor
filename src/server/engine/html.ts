@@ -41,9 +41,27 @@ export interface PageMarkup {
   badHrefExamples: string[];
 }
 
+/** A <form> on the page. */
+export interface FormInfo {
+  /** aria-label, name, id or title of the form; null when it has none. */
+  name: string | null;
+  /** SEARCH: a site search box; LEAD: anything else (enquiry, download, sign-up…). */
+  kind: "LEAD" | "SEARCH";
+  method: string;
+  /** Resolved action URL; null when the form has none (submitted by JavaScript). */
+  action: string | null;
+  /** Names of the fields a visitor fills in (hidden fields and honeypots left out). */
+  fields: string[];
+  hasSubmit: boolean;
+  /** Where a successful submission sends the visitor, when the page reveals it. */
+  thankYouUrl: string | null;
+  thankYouSource: "hidden-field" | "page-data" | null;
+}
+
 export interface PageAnalysis {
   links: string[];
   markup: PageMarkup;
+  forms: FormInfo[];
   canonical: string | null;
   canonicalCount: number;
   /** null = no <title> element; "" = present but empty. */
@@ -171,6 +189,39 @@ export function badHrefReason(raw: string): string | null {
 
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
+/** Hidden fields that tell a form handler where to send the visitor afterwards. */
+const REDIRECT_FIELD = /^(_?next|_?redirect(_?(url|to))?|return_?(url|to)|success_?(url|page)|thank_?you(_?(url|page))?|retURL)$/i;
+const SEARCH_FIELD = /^(q|s|query|search|keywords?|term)$/i;
+/**
+ * Thank-you targets in the page's serialised component data, e.g. Next.js
+ * flight data `\"thankYou\":\"course\"`. A bare key means /thank-you/<key>
+ * (Edstellar's convention: the form calls router.push("/thank-you/" + key)).
+ */
+const THANK_YOU_DATA = /\\?"thank_?you(?:url|page|path|slug)?\\?"\s*:\s*\\?"([^"\\]{1,300})/gi;
+
+export function resolveThankYou(value: string, base: URL): string | null {
+  const v = value.trim();
+  if (!v || v.startsWith("$")) return null; // "$undefined" and other serialiser placeholders
+  try {
+    if (/^(https?:)?\/\//i.test(v) || v.startsWith("/")) return new URL(v, base).href;
+    if (/^[\w-]+$/.test(v)) return new URL(`/thank-you/${v}`, base).href;
+  } catch {
+    // not a URL
+  }
+  return null;
+}
+
+/** Thank-you targets found in the page data, in document order, without repeats. */
+function thankYouTargets(html: string, base: URL): string[] {
+  if (!/thank_?you/i.test(html)) return [];
+  const out: string[] = [];
+  for (const m of html.matchAll(THANK_YOU_DATA)) {
+    const url = resolveThankYou(m[1]!, base);
+    if (url && !out.includes(url)) out.push(url);
+  }
+  return out;
+}
+
 export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
   let base = new URL(pageUrl);
   let baseSet = false;
@@ -189,7 +240,7 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     badHrefs: 0,
     badHrefExamples: [],
   };
-  const result: Omit<PageAnalysis, "links"> = {
+  const result: Omit<PageAnalysis, "links" | "forms"> = {
     markup,
     canonical: null,
     canonicalCount: 0,
@@ -204,6 +255,9 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     jsonLd: [],
   };
   const robots: string[] = [];
+  const forms: Array<FormInfo & { searchInput: boolean }> = [];
+  let form: (FormInfo & { searchInput: boolean }) | null = null;
+  let formDepth = 0;
 
   let svgDepth = 0;
   let titleBuffer: string | null = null;
@@ -215,6 +269,42 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
       onopentag(name, attrs) {
         if (name === "svg") svgDepth++;
         if (svgDepth > 0) return;
+        if (name === "form") {
+          if (form) {
+            formDepth++; // nested <form> is invalid HTML; browsers ignore it
+            return;
+          }
+          const method = (attrs.method ?? "get").trim().toUpperCase() || "GET";
+          form = {
+            name: collapse(attrs["aria-label"] ?? attrs.name ?? attrs.id ?? attrs.title ?? "") || null,
+            kind: attrs.role === "search" ? "SEARCH" : "LEAD",
+            method,
+            action: attrs.action !== undefined && attrs.action.trim() ? resolve(attrs.action, base) : null,
+            fields: [],
+            hasSubmit: false,
+            thankYouUrl: null,
+            thankYouSource: null,
+            searchInput: false,
+          };
+          formDepth = 1;
+          return;
+        }
+        if (form && (name === "input" || name === "select" || name === "textarea" || name === "button")) {
+          const type = (attrs.type ?? (name === "button" ? "submit" : name === "input" ? "text" : name)).toLowerCase();
+          if (type === "submit" || type === "image") form.hasSubmit = true;
+          if (name === "input" && type === "hidden") {
+            if (attrs.name && REDIRECT_FIELD.test(attrs.name) && attrs.value && !form.thankYouUrl) {
+              form.thankYouUrl = resolve(attrs.value, base);
+              if (form.thankYouUrl) form.thankYouSource = "hidden-field";
+            }
+          } else if (name !== "button" && !["submit", "image", "reset", "button"].includes(type)) {
+            // Honeypots are hidden from people: aria-hidden or taken out of the tab order.
+            const honeypot = attrs["aria-hidden"] === "true" || attrs.tabindex === "-1";
+            const label = attrs.name ?? attrs.id ?? attrs["aria-label"];
+            if (!honeypot && label && !form.fields.includes(label) && form.fields.length < 40) form.fields.push(label);
+            if (type === "search") form.searchInput = true;
+          }
+        }
         switch (name) {
           case "base":
             if (!baseSet && attrs.href) {
@@ -300,6 +390,10 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
         if (jsonLdBuffer !== null) jsonLdBuffer += text;
       },
       onclosetag(name) {
+        if (name === "form" && form && --formDepth === 0) {
+          forms.push(form);
+          form = null;
+        }
         if (name === "svg") {
           svgDepth = Math.max(0, svgDepth - 1);
           return;
@@ -321,6 +415,24 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
   );
   parser.write(html);
   parser.end();
+  if (form) forms.push(form); // unclosed <form>
+
+  for (const f of forms) {
+    const onlySearchFields = f.fields.length > 0 && f.fields.every((x) => SEARCH_FIELD.test(x));
+    if (f.method === "GET" && (f.searchInput || onlySearchFields)) f.kind = "SEARCH";
+  }
+  // Pair page-data thank-you targets with the forms that do not name one: only when
+  // the counts match, otherwise it is a guess (e.g. dialog forms rendered later).
+  const lead = forms.filter((f) => f.kind === "LEAD" && !f.thankYouUrl);
+  if (lead.length) {
+    const targets = thankYouTargets(html, base);
+    if (targets.length === lead.length) {
+      lead.forEach((f, i) => {
+        f.thankYouUrl = targets[i]!;
+        f.thankYouSource = "page-data";
+      });
+    }
+  }
 
   result.robotsMeta = robots.length ? robots.join(", ") : null;
   return {
@@ -336,6 +448,14 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     twitterCard: detachOrNull(result.twitterCard),
     headings: result.headings.map((h) => ({ level: h.level, text: detach(h.text) })),
     jsonLd: result.jsonLd.map((b) => ({ ...b, error: b.error === undefined ? undefined : detach(b.error) })),
+    forms: forms.map(({ searchInput: _s, ...f }) => ({
+      ...f,
+      name: f.name == null ? null : clip(f.name),
+      method: detach(f.method),
+      action: detachOrNull(f.action),
+      fields: f.fields.map(clip),
+      thankYouUrl: f.thankYouUrl == null ? null : clip(f.thankYouUrl),
+    })),
     markup: {
       ...markup,
       missingAltExamples: markup.missingAltExamples.map(clip),

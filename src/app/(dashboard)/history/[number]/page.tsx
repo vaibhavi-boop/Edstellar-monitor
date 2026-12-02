@@ -29,6 +29,7 @@ const STAGE_LABELS: Record<JobStage, string> = {
   REDIRECTS: "Redirect inventory",
   SSL_DNS: "SSL and DNS",
   PERFORMANCE: "Performance",
+  FORMS: "Forms and thank-you pages",
   ISSUES: "Issue reconciliation",
   REPORT: "Report",
   NOTIFY: "Notifications",

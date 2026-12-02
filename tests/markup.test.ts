@@ -71,3 +71,38 @@ describe("analyzeHtml markup", () => {
     expect(links.some((l) => l.includes("broken"))).toBe(false);
   });
 });
+
+describe("forms", () => {
+  const page = (body: string, extra = "") => analyzeHtml(`<html><body>${body}</body>${extra}</html>`, "https://site.test/courses/x").forms;
+
+  it("names forms, lists visible fields, and skips honeypots and hidden fields", () => {
+    const [f] = page(`<form aria-label="Training enquiry" noValidate>
+      <input type="text" name="company_website" tabindex="-1" aria-hidden="true">
+      <input name="name"><input type="email" name="email"><select name="country"></select><textarea name="requirements"></textarea>
+      <input type="hidden" name="token" value="x"><button>Send</button></form>`);
+    expect(f).toMatchObject({ name: "Training enquiry", kind: "LEAD", action: null, hasSubmit: true, fields: ["name", "email", "country", "requirements"], thankYouUrl: null });
+  });
+
+  it("recognises a site search box", () => {
+    const forms = page(`<form role="search" action="/search" method="get"><input name="q"></form><form action="/find"><input type="search" name="term"></form>`);
+    expect(forms.map((f) => [f.kind, f.action])).toEqual([["SEARCH", "https://site.test/search"], ["SEARCH", "https://site.test/find"]]);
+  });
+
+  it("reads the thank-you page from a hidden redirect field", () => {
+    const [f] = page(`<form method="post" action="https://forms.example/submit"><input name="email"><input type="hidden" name="_next" value="/thanks"></form>`);
+    expect(f).toMatchObject({ method: "POST", thankYouUrl: "https://site.test/thanks", thankYouSource: "hidden-field" });
+  });
+
+  it("pairs Next.js page-data thank-you keys with the forms when the counts match", () => {
+    const flight = `<script>self.__next_f.push([1,"{\\"thankYou\\":\\"partnership-groups\\"}{\\"thankYou\\":\\"partnership-individuals\\"}{\\"thankYou\\":\\"$undefined\\"}"])</script>`;
+    const forms = page(`<form aria-label="A"><input name="a"></form><form aria-label="B"><input name="b"></form>`, flight);
+    expect(forms.map((f) => f.thankYouUrl)).toEqual(["https://site.test/thank-you/partnership-groups", "https://site.test/thank-you/partnership-individuals"]);
+    expect(forms[0]!.thankYouSource).toBe("page-data");
+  });
+
+  it("does not guess when page-data keys and forms do not line up", () => {
+    const flight = `<script>self.__next_f.push([1,"{\\"thankYou\\":\\"catalog\\"}"])</script>`;
+    const forms = page(`<form aria-label="A"><input name="a"></form><form aria-label="B"><input name="b"></form>`, flight);
+    expect(forms.map((f) => f.thankYouUrl)).toEqual([null, null]);
+  });
+});

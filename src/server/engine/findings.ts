@@ -45,7 +45,7 @@ export interface FindingsOutcome {
 
 const restrictsIndexing = (value: string | null | undefined) => Boolean(value && /(^|[\s,:])(noindex|none)($|[\s,])/i.test(value));
 
-async function stage<T>(db: PrismaClient, runId: string, name: JobStage, work: () => Promise<{ result: T; processed: number }>): Promise<T> {
+export async function stage<T>(db: PrismaClient, runId: string, name: JobStage, work: () => Promise<{ result: T; processed: number }>): Promise<T> {
   const job = await db.monitoringJob.create({ data: { monitoringRunId: runId, stage: name, status: "RUNNING", startedAt: new Date(), attempts: 1 } });
   try {
     const { result, processed } = await work();
@@ -59,7 +59,7 @@ async function stage<T>(db: PrismaClient, runId: string, name: JobStage, work: (
   }
 }
 
-function chunk<T>(items: T[], size: number): T[][] {
+export function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
