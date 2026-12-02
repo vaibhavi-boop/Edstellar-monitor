@@ -77,7 +77,9 @@ async function main() {
   if (!process.env.DATABASE_URL) fail("DATABASE_URL is not set. Copy .env.example to .env and fill it in.");
   const appUrl = process.env.APP_URL?.trim() || "http://localhost:3000";
 
-  const db = new PrismaClient({ adapter: createPrismaAdapter() });
+  // Batched writes (100 issue updates per transaction) take longer than Prisma's 5 s default
+  // when the database is remote, e.g. GitHub Actions to a hosted Postgres.
+  const db = new PrismaClient({ adapter: createPrismaAdapter(), transactionOptions: { maxWait: 10_000, timeout: 120_000 } });
   const controller = new AbortController();
   let interrupts = 0;
   process.on("SIGINT", () => {
