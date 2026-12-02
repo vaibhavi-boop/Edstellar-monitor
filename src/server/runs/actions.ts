@@ -7,6 +7,7 @@ import { audit } from "@/server/audit";
 import { authorize, ForbiddenError } from "@/server/auth/session";
 import { enqueueRun } from "@/server/engine/queue";
 import { clientIpHash } from "@/server/request";
+import { dispatchConfigured, dispatchWorker } from "@/server/runs/dispatch";
 
 /** "Run now": editors queue a scan; a worker picks it up. */
 export async function requestRun(websiteId: string, scanType: "FULL" | "INCREMENTAL"): Promise<ActionState> {
@@ -19,11 +20,18 @@ export async function requestRun(websiteId: string, scanType: "FULL" | "INCREMEN
     await audit({ actorId: user.id, action: "run.requested", entityType: "MonitoringRun", entityId: run.id, metadata: { number: run.number, scanType, domain: website.domain }, ipHash: await clientIpHash() });
     revalidatePath("/history");
     revalidatePath("/");
+    let when = "It starts when the worker next checks the queue (within a minute in loop mode).";
+    if (dispatchConfigured()) {
+      const worker = await dispatchWorker();
+      when = worker.dispatched
+        ? "The worker is starting; the scan usually begins within 1–2 minutes."
+        : `The worker could not be started (${worker.reason}); the scan waits for the next scheduled start.`;
+    }
     return {
       ok: true,
       message: created
-        ? `Run #${run.number} is queued. It starts when the worker next checks the queue (within a minute in loop mode).`
-        : `Run #${run.number} was already waiting in the queue${scanType === "FULL" ? "; it will now be a full scan" : ""}.`,
+        ? `Run #${run.number} is queued. ${when}`
+        : `Run #${run.number} was already waiting in the queue${scanType === "FULL" ? "; it will now be a full scan" : ""}. ${when}`,
     };
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, message: error.message };

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { enqueueDue, enqueueRun } from "@/server/engine/queue";
+import { dispatchWorker } from "@/server/runs/dispatch";
 import { safeEqual } from "@/server/security/crypto";
 
 /**
@@ -8,6 +9,8 @@ import { safeEqual } from "@/server/security/crypto";
  * a CI schedule) calls this with `Authorization: Bearer $CRON_SECRET`.
  * It only queues runs; a worker does the crawling (`npm run worker -- --queue`
  * or `--loop`), because a crawl takes far longer than a serverless request.
+ * When GITHUB_DISPATCH_TOKEN is set, it also starts the GitHub Actions worker
+ * whenever something is waiting in the queue (see src/server/runs/dispatch.ts).
  *
  *   POST /api/cron/monitor                       queue every website that is due
  *   POST /api/cron/monitor?website=<domain>      queue that website now (&scan=full|incremental)
@@ -35,12 +38,16 @@ export async function POST(request: Request) {
     if (website.status === "PAUSED") return NextResponse.json({ error: `${domain} is paused` }, { status: 409 });
     const scanType = params.get("scan") === "incremental" ? "INCREMENTAL" : "FULL";
     const { run, created } = await enqueueRun(db, website.id, { trigger: "SCHEDULED", scanType });
-    return NextResponse.json({ queued: [{ website: website.domain, run: run.number, scanType: run.scanType, created }] }, { status: 202 });
+    const worker = await dispatchWorker();
+    return NextResponse.json({ queued: [{ website: website.domain, run: run.number, scanType: run.scanType, created }], worker }, { status: 202 });
   }
 
   const queued = await enqueueDue(db);
+  // Start the worker when anything is waiting: just queued, or queued earlier (e.g. "Run now") and not yet picked up.
+  const waiting = queued.length > 0 || (await db.monitoringRun.count({ where: { status: "QUEUED" } })) > 0;
+  const worker = waiting ? await dispatchWorker() : { dispatched: false, reason: "nothing is due" };
   return NextResponse.json(
-    { queued: queued.map((q) => ({ website: q.domain, run: q.runNumber, scanType: q.scanType, reason: q.reason, created: q.created })) },
+    { queued: queued.map((q) => ({ website: q.domain, run: q.runNumber, scanType: q.scanType, reason: q.reason, created: q.created })), worker },
     { status: 202 },
   );
 }
