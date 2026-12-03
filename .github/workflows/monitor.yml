@@ -2,7 +2,9 @@
 # that are due and run them. Needs a database reachable from GitHub (e.g. Neon),
 # not a database on your own machine. Set these repository secrets:
 #   DATABASE_URL, APP_URL, ENCRYPTION_KEY and, optionally, SMTP_HOST, SMTP_PORT,
-#   SMTP_USER, SMTP_PASSWORD, NOTIFY_FROM_EMAIL, PAGESPEED_API_KEY.
+#   SMTP_USER, SMTP_PASSWORD, NOTIFY_FROM_EMAIL, PAGESPEED_API_KEY,
+#   PAGESPEED_MONITOR_HEADER (secret Lighthouse sends as x-edstellar-monitor, for a
+#   firewall rule on the tested site that lets the monitor past bot protection).
 # Scheduled workflows can start late and only run on the default branch.
 # See docs/DEPLOYMENT.md for the alternatives (an always-on worker, or the cron endpoint).
 name: Monitor
@@ -35,6 +37,7 @@ jobs:
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       NOTIFY_FROM_EMAIL: ${{ secrets.NOTIFY_FROM_EMAIL }}
       PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+      PAGESPEED_MONITOR_HEADER: ${{ secrets.PAGESPEED_MONITOR_HEADER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
