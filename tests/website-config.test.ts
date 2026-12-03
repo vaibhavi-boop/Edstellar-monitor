@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { configFromFormData, fieldErrors, lines, websiteConfigSchema } from "@/server/websites/schema";
+import { pageSpeedUrl } from "@/server/engine/checks/pagespeed";
 import { hasRole } from "@/server/auth/roles";
 import { isActivePath } from "@/lib/navigation";
 
@@ -53,7 +54,20 @@ describe("website configuration validation", () => {
     expect(parsed.data.respectRobotsTxt).toBe(true);
     expect(parsed.data.hostAliases).toEqual([]);
     expect(parsed.data.pageSpeedEnabled).toBe(false);
+    expect(parsed.data.pageSpeedHost).toBeNull();
     expect(parsed.data.sslWarningDays).toEqual([30, 15, 7, 3]);
+  });
+
+  it("takes a PageSpeed host as a bare host name", () => {
+    const ok = websiteConfigSchema.safeParse(configFromFormData(form({ pageSpeedHost: " https://WWW.Edstellar.com/courses " })));
+    expect(ok.success && ok.data.pageSpeedHost).toBe("www.edstellar.com");
+    const bad = websiteConfigSchema.safeParse(configFromFormData(form({ pageSpeedHost: "not a host" })));
+    expect(!bad.success && fieldErrors(bad.error).pageSpeedHost).toBeTruthy();
+  });
+
+  it("tests the same path on the PageSpeed host", () => {
+    expect(pageSpeedUrl("https://edstellar-two.vercel.app/course/x?page=2", "www.edstellar.com")).toBe("https://www.edstellar.com/course/x?page=2");
+    expect(pageSpeedUrl("https://edstellar-two.vercel.app/", null)).toBe("https://edstellar-two.vercel.app/");
   });
 
   it("reports out-of-range and invalid values per field", () => {

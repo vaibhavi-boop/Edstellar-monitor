@@ -40,6 +40,15 @@ export function parsePageSpeed(body: unknown): PageSpeedResult {
   };
 }
 
+/** The URL PageSpeed tests: the same path on `host` when one is set (e.g. the live domain of a staging deployment). */
+export function pageSpeedUrl(url: string, host: string | null | undefined): string {
+  if (!host) return url;
+  const u = new URL(url);
+  u.host = host;
+  u.protocol = "https:";
+  return u.toString();
+}
+
 export async function runPageSpeed(url: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<PageSpeedResult> {
   const params = new URLSearchParams({ url, strategy: "mobile", key: apiKey });
   for (const c of ["performance", "accessibility", "best-practices", "seo"]) params.append("category", c);

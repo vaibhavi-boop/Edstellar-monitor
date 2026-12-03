@@ -69,6 +69,11 @@ export const websiteConfigSchema = z.object({
     .min(1, "Keep at least one SSL warning threshold")
     .max(6, "At most 6 SSL warning thresholds"),
   pageSpeedEnabled: z.boolean(),
+  pageSpeedHost: z
+    .string()
+    .toLowerCase()
+    .regex(/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a host name such as www.example.com")
+    .nullable(),
 });
 
 export type WebsiteConfigInput = z.infer<typeof websiteConfigSchema>;
@@ -95,6 +100,11 @@ export function configFromFormData(form: FormData): Record<string, unknown> {
       .filter(Boolean)
       .map(Number),
     pageSpeedEnabled: form.get("pageSpeedEnabled") === "on",
+    pageSpeedHost:
+      String(form.get("pageSpeedHost") ?? "")
+        .trim()
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/.*$/, "") || null,
   };
 }
 

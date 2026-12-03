@@ -442,6 +442,7 @@ export async function runMonitoring(db: PrismaClient, websiteId: string, options
           sslWarningDays: cfg.sslWarningDays,
           pageSpeedEnabled: cfg.pageSpeedEnabled,
           pageSpeedKey: process.env.PAGESPEED_API_KEY?.trim() || undefined,
+          pageSpeedHost: cfg.pageSpeedHost,
           policy,
           upPages: [...pages.values()]
             .filter((p) => p.availability === "UP" && p.analysis && discoveredIds.has(p.normalized))

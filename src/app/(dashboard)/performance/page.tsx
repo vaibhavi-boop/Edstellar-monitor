@@ -54,6 +54,7 @@ export default async function PerformancePage() {
   }
   const [data, website] = await Promise.all([performanceOverview(active.id), getWebsite(active.id)]);
   const psiEnabled = website?.configuration?.pageSpeedEnabled ?? false;
+  const psiHost = website?.configuration?.pageSpeedHost ?? null;
 
   if (!data) {
     return (
@@ -160,7 +161,7 @@ export default async function PerformancePage() {
           <CardTitle>PageSpeed Insights</CardTitle>
           <CardDescription>
             {psiEnabled
-              ? `Lighthouse (mobile) for up to ${PERFORMANCE.pageSpeedPages} pages per run. Needs PAGESPEED_API_KEY on the server running the worker.`
+              ? `Lighthouse (mobile) from Google for up to ${PERFORMANCE.pageSpeedPages} pages per run${psiHost ? `, tested on ${psiHost}` : ""}. Needs PAGESPEED_API_KEY on the server running the worker.`
               : "Off for this website. Turn it on in the website settings and set PAGESPEED_API_KEY to collect Lighthouse scores and Core Web Vitals."}
           </CardDescription>
         </CardHeader>
@@ -184,7 +185,11 @@ export default async function PerformancePage() {
             <TableBody>
               {data.pageSpeed.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="max-w-[30ch] truncate font-mono text-[13px]" title={r.url}>{path(r.url)}</TableCell>
+                  <TableCell className="max-w-[30ch] truncate font-mono text-[13px]" title={r.url}>
+                    <a href={`https://pagespeed.web.dev/analysis?url=${encodeURIComponent(r.url)}&form_factor=mobile`} target="_blank" rel="noreferrer" className="hover:text-primary">
+                      {psiHost && !r.url.includes(`//${psiHost}/`) ? r.url.replace(/^https?:\/\//, "") : path(r.url)}
+                    </a>
+                  </TableCell>
                   {[r.performanceScore, r.accessibilityScore, r.bestPracticesScore, r.seoScore].map((s, i) => (
                     <TableCell key={i} className={cn("text-right tabular-nums", s != null && (s < PERFORMANCE.lowScore ? "text-destructive" : s < 90 ? "text-warning" : "text-success"))}>{s ?? "—"}</TableCell>
                   ))}

@@ -13,4 +13,6 @@ export const EDSTELLAR_WEBSITE = {
   domain: "edstellar-two.vercel.app",
   respectRobotsTxt: false,
   hostAliases: ["www.edstellar.com", "edstellar.com"],
+  /** Lighthouse scores come from the live site, not the deployment. */
+  pageSpeedHost: "www.edstellar.com",
 } as const;

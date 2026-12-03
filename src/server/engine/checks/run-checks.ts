@@ -4,7 +4,7 @@ import { PERFORMANCE } from "@/lib/thresholds";
 import type { DetectedIssue } from "../detect";
 import type { FetchPolicy } from "../http";
 import { runEndpointCheck } from "./api-run";
-import { runPageSpeed } from "./pagespeed";
+import { pageSpeedUrl, runPageSpeed } from "./pagespeed";
 import { dnsMoved, inspectCertificate, resolveAddresses } from "./ssl";
 import { measure } from "./timing";
 
@@ -23,6 +23,8 @@ export interface ChecksContext {
   sslWarningDays: number[];
   pageSpeedEnabled: boolean;
   pageSpeedKey: string | undefined;
+  /** Host PageSpeed tests instead of the website's own; null keeps the crawled URL. */
+  pageSpeedHost: string | null;
   policy: FetchPolicy;
   /** Normalised URL → DiscoveredUrl id for pages that were checked and are up. */
   upPages: Array<{ normalized: string; url: string; id: string; depth: number }>;
@@ -148,26 +150,28 @@ export async function runChecks(ctx: ChecksContext): Promise<ChecksResult> {
     let pageSpeed = 0;
     if (ctx.pageSpeedEnabled && !ctx.pageSpeedKey) ctx.log("PageSpeed is enabled for this website but PAGESPEED_API_KEY is not set; skipped.");
     if (ctx.pageSpeedEnabled && ctx.pageSpeedKey) {
+      if (ctx.pageSpeedHost) ctx.log(`PageSpeed tests the same paths on ${ctx.pageSpeedHost}.`);
       for (const page of sample.slice(0, PERFORMANCE.pageSpeedPages)) {
+        const testedUrl = pageSpeedUrl(page.url, ctx.pageSpeedHost);
         try {
-          const r = await runPageSpeed(page.url, ctx.pageSpeedKey);
+          const r = await runPageSpeed(testedUrl, ctx.pageSpeedKey);
           pageSpeed++;
           checkedKeys.push(`psi:${page.normalized}`);
           await db.performanceResult.create({
-            data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: page.url, source: "PAGESPEED", ...r },
+            data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: testedUrl, source: "PAGESPEED", ...r },
           });
           if (r.performanceScore != null && r.performanceScore < PERFORMANCE.lowScore) {
             detected.push({
               type: "performance.low_score",
               key: `psi:${page.normalized}`,
               scope: "page",
-              description: `PageSpeed performance score (mobile) is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
+              description: `PageSpeed performance score (mobile)${testedUrl === page.url ? "" : ` for ${testedUrl}`} is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
               affectedUrl: page.url,
-              details: { page: `psi:${page.normalized}`, ...r },
+              details: { page: `psi:${page.normalized}`, testedUrl, ...r },
             });
           }
         } catch (error) {
-          ctx.log(`PageSpeed failed for ${page.url}: ${error instanceof Error ? error.message : String(error)}`);
+          ctx.log(`PageSpeed failed for ${testedUrl}: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
     }

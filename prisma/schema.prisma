@@ -261,6 +261,9 @@ model WebsiteConfiguration {
   expectedResponses     Json     @default("[]")
   sslWarningDays        Int[]    @default([30, 15, 7, 3])
   pageSpeedEnabled      Boolean  @default(false)
+  /// Host PageSpeed Insights tests instead of the website's own (e.g. the live
+  /// domain when the website is a staging deployment). Same paths. Null: the website's host.
+  pageSpeedHost         String?
   createdAt             DateTime @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @db.Timestamptz(3)
 

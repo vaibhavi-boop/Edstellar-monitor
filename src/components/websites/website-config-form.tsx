@@ -145,6 +145,14 @@ export function WebsiteConfigForm({
               <span className="block text-[13px] text-muted-foreground">Lighthouse scores for up to 5 key pages per run. Needs PAGESPEED_API_KEY on the server that runs the worker.</span>
             </span>
           </label>
+          <Field
+            id="pageSpeedHost"
+            label="PageSpeed host"
+            hint={`Optional. Test the same paths on this host instead of ${domain}, e.g. the live domain when this website is a staging deployment.`}
+            errors={e.pageSpeedHost}
+          >
+            <Input {...describe("pageSpeedHost", state)} defaultValue={config.pageSpeedHost ?? ""} spellCheck={false} placeholder={domain} />
+          </Field>
         </Section>
 
         <div className="border-b px-5 py-5">

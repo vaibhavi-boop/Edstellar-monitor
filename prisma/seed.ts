@@ -54,6 +54,7 @@ async function main() {
           userAgent: DEFAULT_USER_AGENT,
           respectRobotsTxt: EDSTELLAR_WEBSITE.respectRobotsTxt,
           hostAliases: [...EDSTELLAR_WEBSITE.hostAliases],
+          pageSpeedHost: EDSTELLAR_WEBSITE.pageSpeedHost,
         },
       },
     },
@@ -66,6 +67,7 @@ async function main() {
         userAgent: DEFAULT_USER_AGENT,
         respectRobotsTxt: EDSTELLAR_WEBSITE.respectRobotsTxt,
         hostAliases: [...EDSTELLAR_WEBSITE.hostAliases],
+        pageSpeedHost: EDSTELLAR_WEBSITE.pageSpeedHost,
       },
     });
   }
