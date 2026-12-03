@@ -94,7 +94,10 @@ async function main() {
     for (;;) {
       if (controller.signal.aborted) return;
       const next = await nextQueuedRun(db, tried);
-      if (!next) return;
+      if (!next) {
+        if (tried.size === 0) await explainEmptyQueue();
+        return;
+      }
       tried.add(next.id);
       try {
         const report = await runMonitoring(db, next.websiteId, {
@@ -112,6 +115,18 @@ async function main() {
         else say(`Run #${next.number} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
+  };
+  // When nothing runs, say what the queue and the latest runs look like, so a "Run now" that
+  // started the worker without a run to pick up can be traced from the log alone.
+  const explainEmptyQueue = async () => {
+    const [queued, latest, locks] = await Promise.all([
+      db.monitoringRun.findMany({ where: { status: "QUEUED" }, select: { number: true, createdAt: true } }),
+      db.monitoringRun.findMany({ orderBy: { createdAt: "desc" }, take: 3, select: { number: true, status: true, trigger: true, scanType: true, createdAt: true, finishedAt: true } }),
+      db.monitoringLock.findMany({ select: { leaseUntil: true, monitoringRunId: true } }),
+    ]);
+    say(queued.length ? `Queue: ${queued.map((q) => `#${q.number} (queued ${q.createdAt.toISOString()})`).join(", ")}, all waiting on a run lease` : "Queue: empty.");
+    for (const r of latest) say(`  Run #${r.number}: ${r.status}, ${r.trigger.toLowerCase()} ${r.scanType.toLowerCase()}, created ${r.createdAt.toISOString()}${r.finishedAt ? `, finished ${r.finishedAt.toISOString()}` : ""}`);
+    for (const l of locks) say(`  Lease held by run ${l.monitoringRunId} until ${l.leaseUntil.toISOString()}${l.leaseUntil < new Date() ? " (expired)" : ""}`);
   };
   const housekeeping = async () => {
     const swept = await sweepStaleRuns(db);
