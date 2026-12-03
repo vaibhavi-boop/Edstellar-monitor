@@ -5,7 +5,7 @@ import type { DetectedIssue } from "../detect";
 import type { FetchPolicy } from "../http";
 import { runEndpointCheck } from "./api-run";
 import { startLighthouse, type LocalLighthouse } from "./lighthouse";
-import { pageSpeedUrl, runPageSpeed, type PageSpeedResult } from "./pagespeed";
+import { pageSpeedUrl, runPageSpeed, type PageSpeedResult, type Strategy } from "./pagespeed";
 import { dnsMoved, inspectCertificate, resolveAddresses } from "./ssl";
 import { measure } from "./timing";
 
@@ -162,31 +162,35 @@ export async function runChecks(ctx: ChecksContext): Promise<ChecksResult> {
           ctx.log(`Lighthouse could not start Chrome; skipped: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      const audit = (url: string): Promise<PageSpeedResult> => (key ? runPageSpeed(url, key) : local!.run(url));
+      const audit = (url: string, strategy: Strategy): Promise<PageSpeedResult> => (key ? runPageSpeed(url, key, strategy) : local!.run(url, strategy));
       if (key || local) {
         try {
           if (ctx.pageSpeedHost) ctx.log(`PageSpeed tests the same paths on ${ctx.pageSpeedHost}.`);
           for (const page of sample.slice(0, PERFORMANCE.pageSpeedPages)) {
             const testedUrl = pageSpeedUrl(page.url, ctx.pageSpeedHost);
-            try {
-              const r = await audit(testedUrl);
-              pageSpeed++;
-              checkedKeys.push(`psi:${page.normalized}`);
-              await db.performanceResult.create({
-                data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: testedUrl, source, ...r },
-              });
-              if (r.performanceScore != null && r.performanceScore < PERFORMANCE.lowScore) {
-                detected.push({
-                  type: "performance.low_score",
-                  key: `psi:${page.normalized}`,
-                  scope: "page",
-                  description: `${key ? "PageSpeed" : "Lighthouse"} performance score (mobile)${testedUrl === page.url ? "" : ` for ${testedUrl}`} is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
-                  affectedUrl: page.url,
-                  details: { page: `psi:${page.normalized}`, testedUrl, ...r },
+            for (const strategy of ["mobile", "desktop"] as const) {
+              // Mobile keeps the original key so existing issues carry over.
+              const issueKey = strategy === "mobile" ? `psi:${page.normalized}` : `psi-desktop:${page.normalized}`;
+              try {
+                const r = await audit(testedUrl, strategy);
+                pageSpeed++;
+                checkedKeys.push(issueKey);
+                await db.performanceResult.create({
+                  data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: testedUrl, source, strategy: strategy === "mobile" ? "MOBILE" : "DESKTOP", ...r },
                 });
+                if (r.performanceScore != null && r.performanceScore < PERFORMANCE.lowScore) {
+                  detected.push({
+                    type: "performance.low_score",
+                    key: issueKey,
+                    scope: "page",
+                    description: `${key ? "PageSpeed" : "Lighthouse"} performance score (${strategy})${testedUrl === page.url ? "" : ` for ${testedUrl}`} is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
+                    affectedUrl: page.url,
+                    details: { page: issueKey, testedUrl, strategy, ...r },
+                  });
+                }
+              } catch (error) {
+                ctx.log(`PageSpeed (${strategy}) failed for ${testedUrl}: ${error instanceof Error ? error.message : String(error)}`);
               }
-            } catch (error) {
-              ctx.log(`PageSpeed failed for ${testedUrl}: ${error instanceof Error ? error.message : String(error)}`);
             }
           }
         } finally {

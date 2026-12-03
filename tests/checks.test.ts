@@ -215,11 +215,12 @@ describe("PageSpeed Insights parsing", () => {
           "largest-contentful-paint": { numericValue: 4123.7 },
           "first-contentful-paint": { numericValue: 1800.2 },
           "cumulative-layout-shift": { numericValue: 0.12345 },
+          "total-blocking-time": { numericValue: 250 },
         },
       },
       loadingExperience: { metrics: { INTERACTION_TO_NEXT_PAINT: { percentile: 210 } } },
     };
-    expect(parsePageSpeed(body)).toEqual({ performanceScore: 42, accessibilityScore: 90, bestPracticesScore: 100, seoScore: 61, lcpMs: 4124, fcpMs: 1800, cls: 0.123, inpMs: 210 });
+    expect(parsePageSpeed(body)).toEqual({ performanceScore: 42, accessibilityScore: 90, bestPracticesScore: 100, seoScore: 61, lcpMs: 4124, fcpMs: 1800, cls: 0.123, inpMs: 210, tbtMs: 250 });
     expect(parsePageSpeed({})).toMatchObject({ performanceScore: null, inpMs: null });
   });
 });

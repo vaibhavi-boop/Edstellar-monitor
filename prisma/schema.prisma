@@ -154,6 +154,12 @@ enum PerformanceSource {
   LIGHTHOUSE
 }
 
+/// Device a Lighthouse report emulates.
+enum PageSpeedStrategy {
+  MOBILE
+  DESKTOP
+}
+
 enum NotificationChannel {
   EMAIL
   SLACK
@@ -666,6 +672,10 @@ model PerformanceResult {
   fcpMs           Int?
   cls             Float?
   inpMs           Int?
+  /// Total blocking time (lab): stands in for INP when there is no real-user data.
+  tbtMs           Int?
+  /// Lighthouse reports only.
+  strategy        PageSpeedStrategy?
   performanceScore   Int?
   accessibilityScore Int?
   bestPracticesScore Int?

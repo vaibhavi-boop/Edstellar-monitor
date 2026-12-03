@@ -11,11 +11,7 @@ export async function performanceOverview(websiteId: string) {
   if (!latest?.monitoringRunId) return null;
   const [rows, pageSpeed, trendRows] = await Promise.all([
     db.performanceResult.findMany({ where: { monitoringRunId: latest.monitoringRunId, source: "HTTP" }, orderBy: { ttfbMs: "desc" } }),
-    db.performanceResult.findMany({
-      where: { websiteId, source: { in: ["PAGESPEED", "LIGHTHOUSE"] } },
-      orderBy: { checkedAt: "desc" },
-      take: 10,
-    }),
+    latestPageSpeed(websiteId),
     db.$queryRaw<Array<{ number: number; at: Date; median_ttfb: number; p90_total: number; pages: number }>>`
       SELECT r.number, max(p."checkedAt") AS at,
              percentile_cont(0.5) WITHIN GROUP (ORDER BY p."ttfbMs")::float AS median_ttfb,
@@ -26,6 +22,18 @@ export async function performanceOverview(websiteId: string) {
       GROUP BY r.number ORDER BY r.number DESC LIMIT 20`,
   ]);
   return { runNumber: latest.monitoringRun?.number ?? null, checkedAt: latest.checkedAt, rows, pageSpeed, trend: trendRows.reverse() };
+}
+
+/** The Lighthouse reports (mobile and desktop) of the latest run that has any. */
+async function latestPageSpeed(websiteId: string) {
+  const where = { websiteId, source: { in: ["PAGESPEED" as const, "LIGHTHOUSE" as const] } };
+  const latest = await db.performanceResult.findFirst({ where, orderBy: { checkedAt: "desc" }, select: { monitoringRunId: true } });
+  if (!latest) return [];
+  return db.performanceResult.findMany({
+    where: latest.monitoringRunId ? { ...where, monitoringRunId: latest.monitoringRunId } : where,
+    orderBy: { checkedAt: "asc" },
+    take: 40,
+  });
 }
 
 export async function sslOverview(websiteId: string) {
