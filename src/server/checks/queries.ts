@@ -12,7 +12,7 @@ export async function performanceOverview(websiteId: string) {
   const [rows, pageSpeed, trendRows] = await Promise.all([
     db.performanceResult.findMany({ where: { monitoringRunId: latest.monitoringRunId, source: "HTTP" }, orderBy: { ttfbMs: "desc" } }),
     db.performanceResult.findMany({
-      where: { websiteId, source: "PAGESPEED" },
+      where: { websiteId, source: { in: ["PAGESPEED", "LIGHTHOUSE"] } },
       orderBy: { checkedAt: "desc" },
       take: 10,
     }),

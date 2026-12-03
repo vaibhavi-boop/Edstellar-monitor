@@ -1,6 +1,7 @@
 /**
- * Google PageSpeed Insights (Lighthouse, mobile). Only called when the website
- * has PageSpeed enabled and PAGESPEED_API_KEY is set. The request goes to a
+ * Google PageSpeed Insights (Lighthouse, mobile). Called when the website has
+ * PageSpeed enabled and PAGESPEED_API_KEY is set; without a key the worker runs
+ * Lighthouse itself (./lighthouse.ts). The request goes to a
  * fixed Google endpoint, so it does not pass through the crawl URL guard.
  */
 

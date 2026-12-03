@@ -41,7 +41,7 @@ openssl rand -hex 24      # CRON_SECRET     (bearer token for /api/cron/monitor)
 | `ENCRYPTION_KEY` | ✔ | ✔ | Same value on both |
 | `CRON_SECRET` | ✔ | | ≥ 16 characters; only if you use the cron endpoint |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `NOTIFY_FROM_EMAIL` | test button | ✔ | Port 465 = TLS, 587 = STARTTLS (required) |
-| `PAGESPEED_API_KEY` | | ✔ | Optional; enable PageSpeed per website in its settings |
+| `PAGESPEED_API_KEY` | | ✔ | Optional; enable PageSpeed per website in its settings. Without the key the worker runs Lighthouse in a local Chrome (GitHub runners have one; elsewhere install Chrome or set `CHROME_PATH`) |
 | `RETENTION_DAYS` | | ✔ | Default 30, minimum 7 |
 | `SESSION_TTL_HOURS` | ✔ | | Default 12 |
 

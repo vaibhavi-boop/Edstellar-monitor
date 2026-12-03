@@ -148,7 +148,10 @@ enum ApiAuthType {
 
 enum PerformanceSource {
   HTTP
+  /// Lighthouse run by Google's PageSpeed Insights API (needs PAGESPEED_API_KEY).
   PAGESPEED
+  /// Lighthouse run by the worker in a local Chrome (no key).
+  LIGHTHOUSE
 }
 
 enum NotificationChannel {

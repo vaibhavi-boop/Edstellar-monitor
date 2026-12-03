@@ -4,7 +4,8 @@ import { PERFORMANCE } from "@/lib/thresholds";
 import type { DetectedIssue } from "../detect";
 import type { FetchPolicy } from "../http";
 import { runEndpointCheck } from "./api-run";
-import { pageSpeedUrl, runPageSpeed } from "./pagespeed";
+import { startLighthouse, type LocalLighthouse } from "./lighthouse";
+import { pageSpeedUrl, runPageSpeed, type PageSpeedResult } from "./pagespeed";
 import { dnsMoved, inspectCertificate, resolveAddresses } from "./ssl";
 import { measure } from "./timing";
 
@@ -148,30 +149,48 @@ export async function runChecks(ctx: ChecksContext): Promise<ChecksResult> {
     }
 
     let pageSpeed = 0;
-    if (ctx.pageSpeedEnabled && !ctx.pageSpeedKey) ctx.log("PageSpeed is enabled for this website but PAGESPEED_API_KEY is not set; skipped.");
-    if (ctx.pageSpeedEnabled && ctx.pageSpeedKey) {
-      if (ctx.pageSpeedHost) ctx.log(`PageSpeed tests the same paths on ${ctx.pageSpeedHost}.`);
-      for (const page of sample.slice(0, PERFORMANCE.pageSpeedPages)) {
-        const testedUrl = pageSpeedUrl(page.url, ctx.pageSpeedHost);
+    if (ctx.pageSpeedEnabled) {
+      // With an API key Google runs Lighthouse (and adds real-user data); without one the worker runs it in a local Chrome.
+      const key = ctx.pageSpeedKey;
+      const source = key ? ("PAGESPEED" as const) : ("LIGHTHOUSE" as const);
+      let local: LocalLighthouse | null = null;
+      if (!key) {
         try {
-          const r = await runPageSpeed(testedUrl, ctx.pageSpeedKey);
-          pageSpeed++;
-          checkedKeys.push(`psi:${page.normalized}`);
-          await db.performanceResult.create({
-            data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: testedUrl, source: "PAGESPEED", ...r },
-          });
-          if (r.performanceScore != null && r.performanceScore < PERFORMANCE.lowScore) {
-            detected.push({
-              type: "performance.low_score",
-              key: `psi:${page.normalized}`,
-              scope: "page",
-              description: `PageSpeed performance score (mobile)${testedUrl === page.url ? "" : ` for ${testedUrl}`} is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
-              affectedUrl: page.url,
-              details: { page: `psi:${page.normalized}`, testedUrl, ...r },
-            });
-          }
+          local = await startLighthouse();
+          ctx.log("PageSpeed: no PAGESPEED_API_KEY, running Lighthouse in a local Chrome.");
         } catch (error) {
-          ctx.log(`PageSpeed failed for ${testedUrl}: ${error instanceof Error ? error.message : String(error)}`);
+          ctx.log(`Lighthouse could not start Chrome; skipped: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      const audit = (url: string): Promise<PageSpeedResult> => (key ? runPageSpeed(url, key) : local!.run(url));
+      if (key || local) {
+        try {
+          if (ctx.pageSpeedHost) ctx.log(`PageSpeed tests the same paths on ${ctx.pageSpeedHost}.`);
+          for (const page of sample.slice(0, PERFORMANCE.pageSpeedPages)) {
+            const testedUrl = pageSpeedUrl(page.url, ctx.pageSpeedHost);
+            try {
+              const r = await audit(testedUrl);
+              pageSpeed++;
+              checkedKeys.push(`psi:${page.normalized}`);
+              await db.performanceResult.create({
+                data: { websiteId: ctx.websiteId, discoveredUrlId: page.id, monitoringRunId: ctx.runId, url: testedUrl, source, ...r },
+              });
+              if (r.performanceScore != null && r.performanceScore < PERFORMANCE.lowScore) {
+                detected.push({
+                  type: "performance.low_score",
+                  key: `psi:${page.normalized}`,
+                  scope: "page",
+                  description: `${key ? "PageSpeed" : "Lighthouse"} performance score (mobile)${testedUrl === page.url ? "" : ` for ${testedUrl}`} is ${r.performanceScore}; below ${PERFORMANCE.lowScore}. LCP ${r.lcpMs ?? "?"} ms, CLS ${r.cls ?? "?"}.`,
+                  affectedUrl: page.url,
+                  details: { page: `psi:${page.normalized}`, testedUrl, ...r },
+                });
+              }
+            } catch (error) {
+              ctx.log(`PageSpeed failed for ${testedUrl}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          }
+        } finally {
+          await local?.close();
         }
       }
     }

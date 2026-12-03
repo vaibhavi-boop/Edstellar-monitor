@@ -161,8 +161,8 @@ export default async function PerformancePage() {
           <CardTitle>PageSpeed Insights</CardTitle>
           <CardDescription>
             {psiEnabled
-              ? `Lighthouse (mobile) from Google for up to ${PERFORMANCE.pageSpeedPages} pages per run${psiHost ? `, tested on ${psiHost}` : ""}. Needs PAGESPEED_API_KEY on the server running the worker.`
-              : "Off for this website. Turn it on in the website settings and set PAGESPEED_API_KEY to collect Lighthouse scores and Core Web Vitals."}
+              ? `Lighthouse (mobile) for up to ${PERFORMANCE.pageSpeedPages} pages per run${psiHost ? `, tested on ${psiHost}` : ""}. The monitor runs it in its own Chrome; with PAGESPEED_API_KEY set, Google runs it instead and adds real-user INP.`
+              : "Off for this website. Turn it on in the website settings to collect Lighthouse scores and Core Web Vitals."}
           </CardDescription>
         </CardHeader>
         {data.pageSpeed.length === 0 ? (
@@ -179,6 +179,7 @@ export default async function PerformancePage() {
                 <TableHead className="text-right">LCP</TableHead>
                 <TableHead className="text-right">CLS</TableHead>
                 <TableHead className="text-right">INP</TableHead>
+                <TableHead>Run by</TableHead>
                 <TableHead>When</TableHead>
               </TableRow>
             </TableHeader>
@@ -196,6 +197,7 @@ export default async function PerformancePage() {
                   <TableCell className="text-right tabular-nums">{formatMs(r.lcpMs)}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.cls ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMs(r.inpMs)}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.source === "PAGESPEED" ? "Google" : "Monitor"}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground"><LocalTime value={r.checkedAt} mode="relative" /></TableCell>
                 </TableRow>
               ))}

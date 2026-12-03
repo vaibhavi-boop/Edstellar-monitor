@@ -45,7 +45,7 @@ All variables are documented in `.env.example`. Phase 1 needs:
 | `ENCRYPTION_KEY` | from phase 4 | 32 bytes base64 for AES-256-GCM of stored API credentials / webhooks. `openssl rand -base64 32` |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD` | for seeding | First administrator |
 
-`ENCRYPTION_KEY` is required to save API credentials and Slack webhooks. `CRON_SECRET` enables the cron endpoint. `SMTP_*` and `NOTIFY_FROM_EMAIL` enable email notifications. `PAGESPEED_API_KEY` (optional) enables PageSpeed Insights. `RETENTION_DAYS` sets how long run detail is kept. `docs/DEPLOYMENT.md` lists which part needs which variable.
+`ENCRYPTION_KEY` is required to save API credentials and Slack webhooks. `CRON_SECRET` enables the cron endpoint. `SMTP_*` and `NOTIFY_FROM_EMAIL` enable email notifications. `PAGESPEED_API_KEY` (optional) has Google run Lighthouse and adds real-user INP; without it the worker runs Lighthouse in a local Chrome. `RETENTION_DAYS` sets how long run detail is kept. `docs/DEPLOYMENT.md` lists which part needs which variable.
 
 ## Scripts
 
@@ -77,7 +77,7 @@ A **full** scan reads robots.txt and every sitemap, then crawls breadth-first fr
 
 Every in-scope HTML page is then audited (title, description, headings, canonical, robots meta and X-Robots-Tag, JSON-LD, Open Graph, Twitter card), links are aggregated into broken-link findings, redirects are recorded with their full chain, and all findings are reconciled into **Issues**: each issue has a stable fingerprint, is re-detected rather than duplicated, is resolved automatically when a run no longer finds it, and reopens (counted as a recurrence) if it returns. Editors change an issue's status on its page; every change is kept in its history.
 
-Each run then checks the TLS certificate (trust, hostname, expiry against the website's warning days) and DNS, measures DNS/connect/TLS/TTFB/total time and HTML size for the home page and the 19 shallowest pages (median of 3 requests), runs PageSpeed Insights on 5 pages when enabled and `PAGESPEED_API_KEY` is set, and calls every active API endpoint configured under **API monitoring**. Their results feed the same issue lifecycle.
+Each run then checks the TLS certificate (trust, hostname, expiry against the website's warning days) and DNS, measures DNS/connect/TLS/TTFB/total time and HTML size for the home page and the 19 shallowest pages (median of 3 requests), runs Lighthouse on 5 pages when PageSpeed is enabled (in the worker's own Chrome, or through Google's PageSpeed Insights API when `PAGESPEED_API_KEY` is set; the website's PageSpeed host, e.g. the live domain, can replace the crawled host), and calls every active API endpoint configured under **API monitoring**. Their results feed the same issue lifecycle.
 
 Conditions that affect the whole site are reported once instead of per page: robots.txt blocking the home page, and an X-Robots-Tag header on (almost) every page, which is what the Vercel deployment sends.
 

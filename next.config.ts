@@ -30,7 +30,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The monitoring engine and Prisma run on the Node.js runtime only.
-  serverExternalPackages: ["pg", "@prisma/adapter-pg"],
+  serverExternalPackages: ["pg", "@prisma/adapter-pg", "lighthouse", "chrome-launcher"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
