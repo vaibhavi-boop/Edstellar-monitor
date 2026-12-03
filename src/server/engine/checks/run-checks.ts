@@ -44,6 +44,23 @@ export interface ChecksResult {
   };
 }
 
+// PageSpeed on another host (the live site) does not depend on this website being up:
+// its pages come from what earlier runs found, so a staging outage still gets live results.
+async function pageSpeedPages(db: PrismaClient, c: ChecksContext, sample: ChecksContext["upPages"]) {
+  if (!c.pageSpeedHost) return sample.slice(0, PERFORMANCE.pageSpeedPages);
+  const known = await db.discoveredUrl.findMany({
+    where: { websiteId: c.websiteId, isActive: true, OR: [{ contentType: null }, { contentType: { contains: "html" } }] },
+    orderBy: [{ depth: "asc" }, { url: "asc" }],
+    take: 200,
+    select: { id: true, url: true, normalizedUrl: true, depth: true },
+  });
+  const pages = known.map((u) => ({ id: u.id, url: u.url, normalized: u.normalizedUrl, depth: u.depth }));
+  const home = pages.find((p) => p.normalized === c.homeNormalized);
+  const picked = [...(home ? [home] : []), ...pages.filter((p) => p !== home)].slice(0, PERFORMANCE.pageSpeedPages);
+  if (sample.length === 0 && picked.length) c.log(`PageSpeed: no page of ${c.siteUrl} answered in this run; testing ${picked.length} page(s) found earlier.`);
+  return picked;
+}
+
 async function stage<T>(db: PrismaClient, runId: string, name: JobStage, work: () => Promise<{ result: T; processed: number }>): Promise<T> {
   const job = await db.monitoringJob.create({ data: { monitoringRunId: runId, stage: name, status: "RUNNING", startedAt: new Date(), attempts: 1 } });
   try {
@@ -111,6 +128,7 @@ export async function runChecks(ctx: ChecksContext): Promise<ChecksResult> {
   });
 
   // ── HTTP timing (+ PageSpeed) ──
+
   const performance = await stage(db, ctx.runId, "PERFORMANCE", async () => {
     const home = ctx.upPages.find((p) => p.normalized === ctx.homeNormalized);
     const others = ctx.upPages.filter((p) => p !== home).sort((a, b) => a.depth - b.depth || a.url.localeCompare(b.url));
@@ -166,7 +184,7 @@ export async function runChecks(ctx: ChecksContext): Promise<ChecksResult> {
       if (key || local) {
         try {
           if (ctx.pageSpeedHost) ctx.log(`PageSpeed tests the same paths on ${ctx.pageSpeedHost}.`);
-          for (const page of sample.slice(0, PERFORMANCE.pageSpeedPages)) {
+          for (const page of await pageSpeedPages(db, ctx, sample)) {
             const testedUrl = pageSpeedUrl(page.url, ctx.pageSpeedHost);
             for (const strategy of ["mobile", "desktop"] as const) {
               // Mobile keeps the original key so existing issues carry over.
