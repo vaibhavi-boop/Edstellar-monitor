@@ -12,8 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       website:
-        description: "Scan this website now (domain). Leave empty to run what is due."
+        description: "Scan this website now (domain). Clear it to run only what is due."
         required: false
+        default: "edstellar-two.vercel.app"
 
 concurrency:
   group: monitor

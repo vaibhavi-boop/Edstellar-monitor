@@ -43,7 +43,8 @@ export async function dispatchWorker(): Promise<DispatchResult> {
         "content-type": "application/json",
         "user-agent": "edstellar-monitor",
       },
-      body: JSON.stringify({ ref }),
+      // An empty website makes the worker run the queue (--due); the form's default would scan one website directly.
+      body: JSON.stringify({ ref, inputs: { website: "" } }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.status === 204 || res.ok) return { dispatched: true };
