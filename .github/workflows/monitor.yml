@@ -41,7 +41,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - run: npx prisma migrate deploy
+      # The dashboard's deploy applies migrations too; if both hold the migration lock at once,
+      # Prisma gives up after 10 s, so try again a few times before failing the run.
+      - name: Apply database migrations
+        run: |
+          for attempt in 1 2 3 4; do
+            npx prisma migrate deploy && exit 0
+            echo "Migration lock busy (attempt $attempt); retrying in 20 s"
+            sleep 20
+          done
+          exit 1
       - name: Run monitoring
         run: |
           if [ -n "${{ github.event.inputs.website }}" ]; then
